@@ -12,6 +12,9 @@
  --f-body:'DotGothic16','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
  --f-num:'Press Start 2P','DotGothic16',monospace}
 *,*::before,*::after{box-sizing:border-box}
+/* 关键：类选择器里的 display 会盖掉浏览器默认的 [hidden]{display:none}，
+   所以 .rates / .tgt 这类元素光设 hidden 属性是藏不掉的，必须全局兜底 */
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);background-image:radial-gradient(#ffffff0c 1px,transparent 1px);background-size:8px 8px;color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5}
 #app{max-width:1200px;margin:0 auto;padding-block:16px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1,h2,h3,p{margin:0}
@@ -132,15 +135,16 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
  h1{font-size:18px}
  h2{font-size:14px}
  .sub{display:none}
- .main{grid-template-columns:minmax(112px,3fr) minmax(0,8fr);gap:8px}
+ .main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:8px}
  .col{gap:8px}
  .panel{padding:6px}
  .ph{gap:6px}
  .btn{padding:4px 6px}
  .btn.big{font-size:15px;letter-spacing:.05em;padding:6px 8px}
- /* 左栏：拉霸画布顶满宽度，按钮各占整行 */
+ /* 左栏：拉霸画布顶满宽度；拉霸键独占一行，另两个按钮并排 */
  .slotwrap{max-width:none}
- #pSlot .row .btn{flex:1 1 100%}
+ #pSlot .row .btn{flex:1 1 45%}
+ #pSlot .row .btn.big{flex:1 1 100%}
  #pSlot .ph .btn.small{font-size:11px}
  .rates{padding:6px;margin-bottom:6px}
  .rrow{grid-template-columns:28px minmax(0,1fr) 44px;gap:4px;font-size:10px}
