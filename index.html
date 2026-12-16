@@ -1,5 +1,6 @@
 <title>三国拉霸战</title>
 <meta name="claude:search" content="Pixel-art roguelike slot-machine battle game built with Three.js. Spin a 3x3 grid of bow, shield, spear, rare, legend and wild symbols; only connected lines recruit Three Kingdoms units with active skills. Prep phase, manual round start, items that edit the grid, a casino zone, and the Dangyang Bridge stage. Dark purple retro arcade look.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap">
 <style>
@@ -22,7 +23,8 @@ h2{font-size:16px;letter-spacing:.08em}
 .topctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lab{color:var(--dim);font-size:12px}
 select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);font:inherit;padding:4px 8px;border-radius:0}
-.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px}
+/* 左窄右宽：拉霸只占小头，战场拿大头 */
+.main{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:20px}
 .col{display:flex;flex-direction:column;gap:20px;min-width:0}
 .panel{background:var(--panel);border:3px solid var(--edge);box-shadow:0 0 0 3px var(--ink),6px 6px 0 3px #0007;padding:10px 12px;min-width:0}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
@@ -45,7 +47,7 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .rrow b{font-family:var(--f-num);font-size:9px;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
 .rnote{font-size:12px;color:var(--dim)}
 .rsum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;border-top:2px dashed #3a2d52;padding-top:6px;color:var(--gold)}
-.slotwrap{max-width:360px;margin:0 auto;position:relative}
+.slotwrap{max-width:300px;margin:0 auto;position:relative}
 #slotCv{cursor:default}
 #slotCv.pick{cursor:crosshair;border-color:var(--gold)}
 .tgt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:6px 8px;background:#2d2210;border:3px solid var(--gold);font-size:13px}
@@ -123,12 +125,39 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .lname small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 .lbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rchip i{font-style:normal;color:var(--gold);letter-spacing:1px}
-@media (max-width:860px){
- .main{display:flex;flex-direction:column;gap:20px}
+@media (max-width:1000px){.main{gap:14px}.col{gap:14px}}
+/* 手机竖屏：单列堆叠，战场在上、拉霸在下并收窄 */
+@media (max-width:700px){
+ #app{padding-block:10px 20px}
+ .main{display:flex;flex-direction:column;gap:14px}
  .col{display:contents}
  #pStats{order:1}#pBattle{order:2}#pSlot{order:3}#pItems{order:4}#pLow{order:5}
- .stgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .st{padding:4px 6px}
+ .st b{margin-top:2px}
  .lowgrid{grid-template-columns:minmax(0,1fr)}
+ .slotwrap{max-width:280px}
+ #log{height:150px}
+ h1{font-size:20px}
+ .dlg{padding:12px}
+}
+/* 手机横屏：保留左右分栏，整体压紧少滚动 */
+@media (max-height:520px){
+ #app{padding-block:8px 14px}
+ .top{margin-bottom:10px}
+ h1{font-size:20px}
+ .main{gap:12px}.col{gap:12px}
+ .panel{padding:8px 10px}
+ .info{min-height:0}
+ .idesc{min-height:64px}
+ #log{height:120px}
+}
+/* 触屏：按钮和技能键加大，免得按不中 */
+@media (pointer:coarse){
+ .btn{min-height:40px}
+ .btn.small{min-height:32px;font-size:13px}
+ .skill{min-height:54px}
+ .islot{font-size:24px}
 }
 @media (prefers-reduced-motion:reduce){.bump,.hurt,.casino .sign{animation:none}#banner.show{animation:none;opacity:1}}
 </style>
