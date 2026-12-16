@@ -24,7 +24,7 @@ h2{font-size:16px;letter-spacing:.08em}
 .lab{color:var(--dim);font-size:12px}
 select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);font:inherit;padding:4px 8px;border-radius:0}
 /* 左窄右宽：拉霸只占小头，战场拿大头 */
-.main{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:20px}
+.main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:20px}
 .col{display:flex;flex-direction:column;gap:20px;min-width:0}
 .panel{background:var(--panel);border:3px solid var(--edge);box-shadow:0 0 0 3px var(--ink),6px 6px 0 3px #0007;padding:10px 12px;min-width:0}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
@@ -47,7 +47,7 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .rrow b{font-family:var(--f-num);font-size:9px;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
 .rnote{font-size:12px;color:var(--dim)}
 .rsum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;border-top:2px dashed #3a2d52;padding-top:6px;color:var(--gold)}
-.slotwrap{max-width:300px;margin:0 auto;position:relative}
+.slotwrap{max-width:260px;margin:0 auto;position:relative}
 #slotCv{cursor:default}
 #slotCv.pick{cursor:crosshair;border-color:var(--gold)}
 .tgt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:6px 8px;background:#2d2210;border:3px solid var(--gold);font-size:13px}
@@ -136,7 +136,7 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
  .st{padding:4px 6px}
  .st b{margin-top:2px}
  .lowgrid{grid-template-columns:minmax(0,1fr)}
- .slotwrap{max-width:280px}
+ .slotwrap{max-width:240px}
  #log{height:150px}
  h1{font-size:20px}
  .dlg{padding:12px}
@@ -850,18 +850,71 @@ function clearBattle(){
  B.zones=[];
 }
 
-/* ===== 音效 ===== */
-let AC=null,SFX_ON=true;
-function sfx(f,d,type){
- if(!SFX_ON)return;
+/* ===== 音效 =====
+   手机上没声音的四个原因，逐个堵上：
+   1. AudioContext 必须在用户手势里创建并 resume，否则一直是 suspended（suspended 时排的声音全部作废）
+   2. iOS 的静音键（响铃/静音开关）会连带静音 WebAudio → 用一个静音 <audio> 把音频会话切到「播放」通道绕开
+   3. 切后台/来电后 context 会变成 interrupted → 回到前台时重新 resume
+   4. 手机扬声器音量小 → 基础增益从 0.04 提到 0.16，并加压缩器防止叠音爆音 */
+let AC=null,MASTER=null,SFX_ON=true,SFX_DEAD=false,unlocked=false,lastSfxAt=0;
+const SFX_GAIN=0.16;
+function ensureAC(){
+ if(AC||SFX_DEAD)return AC;
+ const C=window.AudioContext||window.webkitAudioContext;
+ if(!C){SFX_DEAD=true;return null}
  try{
-  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-  const o=AC.createOscillator(),g=AC.createGain();
-  o.type=type||'square';o.frequency.value=f;g.gain.value=0.04;
-  o.connect(g);g.connect(AC.destination);o.start();
-  g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);o.stop(AC.currentTime+d+0.02);
+  AC=new C();
+  MASTER=AC.createGain();MASTER.gain.value=SFX_ON?1:0;
+  const comp=AC.createDynamicsCompressor();
+  MASTER.connect(comp);comp.connect(AC.destination);
+ }catch(e){AC=null;SFX_DEAD=true;return null}
+ return AC;
+}
+function silentWavUrl(){
+ const n=2205,buf=new ArrayBuffer(44+n),v=new DataView(buf);
+ const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,22050,true);v.setUint32(28,22050,true);
+ v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+ for(let i=0;i<n;i++)v.setUint8(44+i,128);
+ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+/* 必须在用户手势（touchend / click / keydown）里调用 */
+function unlockAudio(){
+ const ac=ensureAC();if(!ac)return;
+ if(ac.state!=='running'&&ac.state!=='closed'){try{const p=ac.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+ try{const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}catch(e){}
+ try{
+  if(!window.__sil){
+   const a=document.createElement('audio');
+   a.setAttribute('playsinline','');a.setAttribute('x5-playsinline','');a.setAttribute('webkit-playsinline','');
+   a.loop=true;a.volume=0.01;a.src=silentWavUrl();
+   window.__sil=a;
+  }
+  const p=window.__sil.play();if(p&&p.catch)p.catch(()=>{});
+ }catch(e){}
+ if(!unlocked){unlocked=true;setTimeout(()=>sfx(660,.12,'triangle'),120)}
+}
+function sfx(f,d,type){
+ if(!SFX_ON||SFX_DEAD)return;
+ try{
+  const ac=ensureAC();if(!ac)return;
+  if(ac.state!=='running'){try{const p=ac.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}return}
+  const t=ac.currentTime;
+  if(t-lastSfxAt<0.025)return;   /* 同帧叠音在手机上会爆音，丢掉多余的 */
+  lastSfxAt=t;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type||'square';o.frequency.value=f;g.gain.value=SFX_GAIN;
+  o.connect(g);g.connect(MASTER||ac.destination);o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.stop(t+d+0.02);
  }catch(e){}
 }
+['touchstart','touchend','pointerdown','click','keydown'].forEach(ev=>{
+ window.addEventListener(ev,unlockAudio,{capture:true,passive:true});
+});
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&AC&&AC.state!=='running'&&AC.state!=='closed'){try{AC.resume()}catch(e){}}
+});
 
 /* ===== 游戏状态 =====
    phase：prep 备战（可拉霸、用道具、赌）→ 点「开始回合」→ battle 战斗（不能拉霸，靠技能和道具）→ 清场回到备战 */
@@ -947,7 +1000,6 @@ function banner(t){const b=$('#banner');b.textContent=t;b.classList.remove('show
 /* ===== 拉霸与结算 ===== */
 function spin(){
  if(S.over||S.modal||S.spinning||!GL_OK)return;
- if(S.phase!=='prep'){info('战斗中不能拉霸，清掉这一波敌军后再拉。');return}
  const cost=S.buffs.free?0:spinCost();
  if(S.gold<cost){info('金钱不足，需要 '+cost+' 金。');bump('#stGold');sfx(110,.15,'sawtooth');return}
  cancelTarget();
@@ -977,6 +1029,13 @@ function previewWins(){
 }
 /* ===== 产出：普通线出 1★ 兵，稀有线出 2★ 兵，传说线出英雄（3★） =====
    每个产出二选一：派上战场（占营位），或拿去升级场上已有的兵 */
+/* 战斗中只算还活着的兵：阵亡的编制要到回合结束才离营，不能白占营位 */
+function isLive(r){
+ if(S.phase!=='battle')return true;
+ return B.units.some(u=>!u.dead&&u.side==='p'&&u.rid===r.id);
+}
+function liveRoster(){return S.roster.filter(isLive)}
+function capUsed(){return liveRoster().length}
 function lootOf(sym){
  const def=pick(bySym(sym));
  return{def,star:sym==='legend'?3:(sym==='rare'?2:1)};
@@ -1011,7 +1070,7 @@ function renderLoot(){
  if(!S.loot.length){closeLoot();return}
  body.innerHTML='';
  const wrap=document.createElement('div');wrap.className='loot';
- const full=S.roster.length>=S.cap;
+ const full=capUsed()>=S.cap;
  S.loot.forEach((it,i)=>{
   const row=document.createElement('div');row.className='lrow';row.style.borderColor=TIER[it.def.t].c;
   const nm=document.createElement('div');nm.className='lname';
@@ -1021,7 +1080,7 @@ function renderLoot(){
   nm.appendChild(b);nm.appendChild(sm);row.appendChild(nm);
   const btns=document.createElement('div');btns.className='lbtns';
   if(S.lootMode===i){
-   const tg=S.roster.filter(r=>r.star<3);
+   const tg=liveRoster().filter(r=>r.star<3);
    if(!tg.length){const n=document.createElement('span');n.className='rnote';n.textContent='场上没有可升级的兵（全都是 3★）';btns.appendChild(n)}
    tg.forEach(e=>{
     const x=document.createElement('button');x.className='btn small';
@@ -1036,7 +1095,7 @@ function renderLoot(){
    const d=document.createElement('button');d.className='btn small';d.textContent=full?'营位已满':'派上战场';
    d.disabled=full;d.onclick=()=>lootDeploy(i);
    const u=document.createElement('button');u.className='btn small';u.textContent='升级已有兵';
-   u.disabled=!S.roster.some(r=>r.star<3);u.onclick=()=>{S.lootMode=i;renderLoot()};
+   u.disabled=!liveRoster().some(r=>r.star<3);u.onclick=()=>{S.lootMode=i;renderLoot()};
    const s=document.createElement('button');s.className='btn small';s.textContent='折现 +'+SELL_GOLD[it.star-1]+'金';
    s.onclick=()=>lootSell(i);
    btns.appendChild(d);btns.appendChild(u);btns.appendChild(s);
@@ -1053,9 +1112,9 @@ function renderLoot(){
 }
 function lootDeploy(i,rerender){
  const it=S.loot[i];if(!it)return false;
- if(S.roster.length>=S.cap)return false;
+ if(capUsed()>=S.cap)return false;
  const e=addUnit(it.def,it.star);
- if(S.phase==='battle'){const u=makeUnit(e.def,'p',1,1,e.id,e.star);u.row=rnd(3)}
+ if(S.phase==='battle'){const u=makeUnit(e.def,'p',1,1,e.id,e.star);u.row=rnd(3);if(e.def.skill&&!(S.cds[e.def.skill]>0))S.cds[e.def.skill]=2}
  else refreshFormation();
  log('派上战场：'+e.def.n+' '+starTxt(e.star),'p');
  S.loot.splice(i,1);S.lootMode=null;
@@ -1064,7 +1123,7 @@ function lootDeploy(i,rerender){
 }
 function lootUpgrade(i,rid){
  const it=S.loot[i],e=S.roster.find(r=>r.id===rid);
- if(!it||!e||e.star>=3)return;
+ if(!it||!e||e.star>=3||!isLive(e))return;
  const ns=Math.min(3,e.star+it.star);
  const u=B.units.find(x=>!x.dead&&x.rid===e.id&&x.side==='p');
  if(u)applyStar(u,ns);
@@ -1084,10 +1143,10 @@ function lootSell(i,rerender){
 }
 function closeLoot(){
  S.loot=[];S.lootMode=null;closeModal();
- info('新兵已安置。备战不限时：继续拉霸招兵，或点「开始回合」。');
+ info(S.phase==='battle'?'新兵已安置，战斗继续。':'新兵已安置。备战不限时：继续拉霸招兵，或点「开始回合」。');
 }
 function upgradeMachine(){
- if(S.lvl>=5||S.over||S.modal||S.phase!=='prep')return;
+ if(S.lvl>=5||S.over||S.modal||S.spinning)return;
  const c=UP_COST[S.lvl-1];
  if(S.gold<c){info('升级需要 '+c+' 金。');bump('#stGold');return}
  S.gold-=c;S.lvl++;sfx(740,.15,'triangle');
@@ -1208,7 +1267,6 @@ function gamble(bet){
 /* ===== 道具 ===== */
 function itemBlock(d){
  if(S.over||S.modal)return'暂时无法使用';
- if(d.ph==='prep'&&S.phase!=='prep')return'战斗中无法使用';
  if(S.spinning)return'转动中无法使用';
  if(d.edit){
   if(!S.grid)return'先拉霸出九宫格';
@@ -1328,7 +1386,7 @@ function renderItems(){
  }
  setText('#invCount',S.inv.length+'/6');
  const dsc=$('#idesc'),it=S.inv[S.sel];
- if(!it){dsc.innerHTML='<span class="rnote">主动道具用一次就消耗；标「改图」的道具作用于当前九宫格，要在备战、结算前使用。被动道具持有时生效，可随时启用或停用。</span>';return}
+ if(!it){dsc.innerHTML='<span class="rnote">主动道具用一次就消耗；标「改图」的道具作用于当前九宫格，要在结算前使用。战斗中也能拉霸和用道具。被动道具持有时生效，可随时启用或停用。</span>';return}
  const d=IBY[it.id];
  dsc.innerHTML='<h3></h3><p style="color:var(--dim);margin-bottom:8px"></p>';
  dsc.querySelector('h3').innerHTML=d.n+'<span class="tag" style="color:'+(d.type==='active'?'#ffb09c':'#8ee8be')+'">'+(d.type==='active'?'主动':'被动')+'</span>';
@@ -1373,17 +1431,19 @@ function renderSkills(){
 }
 let rosKey='';
 function renderRoster(){
- const cnt={};S.roster.forEach(r=>{const k=r.def.k+'|'+r.star;cnt[k]=(cnt[k]||0)+1});
- const key=JSON.stringify(cnt)+S.cap+'|'+S.capLv;
+ const list=liveRoster();
+ const cnt={};list.forEach(r=>{const k=r.def.k+'|'+r.star;cnt[k]=(cnt[k]||0)+1});
+ const key=JSON.stringify(cnt)+S.cap+'|'+S.capLv+'|'+S.phase;
  if(key===rosKey)return;rosKey=key;
  const ks=Object.keys(cnt).sort((a,b)=>{
   const A=a.split('|'),B2=b.split('|');
   return UBY[B2[0]].t-UBY[A[0]].t||+B2[1]-+A[1];
  });
+ const gone=S.roster.length-list.length;
  $('#roster').innerHTML=ks.length?ks.map(k=>{
   const p=k.split('|'),d=UBY[p[0]];
   return'<span class="rchip" data-t="'+d.t+'">'+d.n+' <i>'+starTxt(+p[1])+'</i>×'+cnt[k]+'</span>';
- }).join(''):'<span class="rnote">营里是空的，去拉霸连线招兵。</span>';
+ }).join('')+(gone?'<span class="rnote">阵亡 '+gone+' 名（回合结束后离营）</span>':''):'<span class="rnote">营里是空的，去拉霸连线招兵。</span>';
  const c=60+40*S.capLv;
  $('#capBtn').textContent=S.capLv>=3?'营位已满':'扩编 +2（'+c+'金）';
  $('#capBtn').disabled=S.capLv>=3;
@@ -1408,15 +1468,15 @@ function renderStats(){
  setText('#vSucc',Math.round(rateStat.succ*100)+'%');
  setText('#vCost',S.buffs.free?'0':String(spinCost()));
  setText('#vInt','+'+interest()+'（上限'+M.interestCap+'）');
- setText('#vCap',S.roster.length+' / '+S.cap);
+ setText('#vCap',capUsed()+' / '+S.cap);
  setText('#mLv','Lv.'+S.lvl);
  const prep=S.phase==='prep';
- setText('#spinBtn',S.spinning?'转动中':(prep?'拉霸 -'+(S.buffs.free?0:spinCost()):'战斗中不可拉霸'));
- $('#spinBtn').disabled=!prep||S.spinning||S.over;
+ setText('#spinBtn',S.spinning?'转动中':(prep?'拉霸 -'+(S.buffs.free?0:spinCost()):'战斗中拉霸 -'+(S.buffs.free?0:spinCost())));
+ $('#spinBtn').disabled=S.spinning||S.over;
  const uc=S.lvl>=5?null:UP_COST[S.lvl-1];
  setText('#upBtn',uc===null?'机器满级':'升级机器 '+uc);
- $('#upBtn').disabled=uc===null||!prep;
- const canCommit=prep&&S.grid&&!S.committed&&!S.spinning&&S.wins.length>0;
+ $('#upBtn').disabled=uc===null||S.spinning;
+ const canCommit=S.grid&&!S.committed&&!S.spinning&&S.wins.length>0;
  $('#commitBtn').disabled=!canCommit;
  const last=S.round+1>=STAGE.rounds;
  setText('#startBtn',prep?(last?'开始决战':'开始第 '+(S.round+1)+' 回合'):'战斗中…');
@@ -1465,7 +1525,15 @@ $('#rateBtn').onclick=()=>{
 $('#pauseBtn').onclick=()=>setPause(!S.paused);
 $('#spd1').onclick=()=>setSpeed(1);$('#spd2').onclick=()=>setSpeed(2);$('#spd3').onclick=()=>setSpeed(3);
 $('#restartBtn').onclick=()=>newGame(S.stage);
-$('#sfxBtn').onclick=()=>{SFX_ON=!SFX_ON;$('#sfxBtn').setAttribute('aria-pressed',String(SFX_ON));$('#sfxBtn').textContent='音效 '+(SFX_ON?'开':'关')};
+$('#sfxBtn').onclick=()=>{
+ if(SFX_DEAD){info('这个浏览器不支持 Web Audio，无法播放音效。');return}
+ SFX_ON=!SFX_ON;
+ if(MASTER)MASTER.gain.value=SFX_ON?1:0;
+ $('#sfxBtn').setAttribute('aria-pressed',String(SFX_ON));
+ $('#sfxBtn').textContent='音效 '+(SFX_ON?'开':'关');
+ if(SFX_ON){unlockAudio();setTimeout(()=>sfx(880,.14,'triangle'),160)}   /* 打开时响一声，顺便验证手机是否真的出声 */
+};
+if(SFX_DEAD||!(window.AudioContext||window.webkitAudioContext)){SFX_DEAD=true;$('#sfxBtn').textContent='音效 不支持';$('#sfxBtn').disabled=true}
 document.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>gamble(+b.dataset.bet));
 document.addEventListener('keydown',e=>{
  const tag=document.activeElement&&document.activeElement.tagName;
