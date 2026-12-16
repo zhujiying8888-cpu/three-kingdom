@@ -126,19 +126,40 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .lbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rchip i{font-style:normal;color:var(--gold);letter-spacing:1px}
 @media (max-width:1000px){.main{gap:14px}.col{gap:14px}}
-/* 手机竖屏：单列堆叠，战场在上、拉霸在下并收窄 */
+/* 手机竖屏：保持左右分栏（左窄右宽），只把内容压紧，不堆叠成一长条 */
 @media (max-width:700px){
- #app{padding-block:10px 20px}
- .main{display:flex;flex-direction:column;gap:14px}
- .col{display:contents}
- #pStats{order:1}#pBattle{order:2}#pSlot{order:3}#pItems{order:4}#pLow{order:5}
- .stgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
- .st{padding:4px 6px}
- .st b{margin-top:2px}
- .lowgrid{grid-template-columns:minmax(0,1fr)}
- .slotwrap{max-width:240px}
- #log{height:150px}
- h1{font-size:20px}
+ #app{padding-block:8px 16px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+ h1{font-size:18px}
+ h2{font-size:14px}
+ .sub{display:none}
+ .main{grid-template-columns:minmax(112px,3fr) minmax(0,8fr);gap:8px}
+ .col{gap:8px}
+ .panel{padding:6px}
+ .ph{gap:6px}
+ .btn{padding:4px 6px}
+ .btn.big{font-size:15px;letter-spacing:.05em;padding:6px 8px}
+ /* 左栏：拉霸画布顶满宽度，按钮各占整行 */
+ .slotwrap{max-width:none}
+ #pSlot .row .btn{flex:1 1 100%}
+ #pSlot .ph .btn.small{font-size:11px}
+ .rates{padding:6px;margin-bottom:6px}
+ .rrow{grid-template-columns:28px minmax(0,1fr) 44px;gap:4px;font-size:10px}
+ .rrow b{font-size:8px}
+ .rnote{font-size:11px}
+ .info{font-size:11px;min-height:0}
+ .islots{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .islot{font-size:20px}
+ .idesc{min-height:0;font-size:12px;padding:6px}
+ /* 右栏：状态压成单行小卡，战场紧跟其后 */
+ .stgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:6px}
+ .st{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 6px;padding:3px 6px}
+ .st span{font-size:10px}
+ .st b{font-size:10px;margin-top:0}
+ .st.bar i{flex:1 0 100%;margin-top:2px;height:4px}
+ .ctl .btn{flex:1 1 auto}
+ .skills{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lowgrid{grid-template-columns:minmax(0,1fr);gap:10px}
+ #log{height:120px}
  .dlg{padding:12px}
 }
 /* 手机横屏：保留左右分栏，整体压紧少滚动 */
@@ -1542,5 +1563,10 @@ document.addEventListener('keydown',e=>{
 });
 newGame('dangyang');
 renderRates(true);
+/* 窄屏默认收起拉霸比率表，给拉霸画布腾地方 */
+if(window.innerWidth<=700){
+ const p=$('#ratePanel'),b=$('#rateBtn');
+ p.hidden=true;b.setAttribute('aria-expanded','false');b.textContent='拉霸比率 展开';
+}
 requestAnimationFrame(frame);
 </script>
