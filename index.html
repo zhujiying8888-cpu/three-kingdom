@@ -54,6 +54,15 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 #slotCv{cursor:default}
 #slotCv.pick{cursor:crosshair;border-color:var(--gold)}
 .tgt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:6px 8px;background:#2d2210;border:3px solid var(--gold);font-size:13px}
+#placeBar{flex-wrap:wrap;align-items:flex-start}
+.pgrid{display:grid;grid-template-columns:repeat(6,minmax(0,30px));gap:3px;margin-top:6px}
+.pgrid button{height:24px;padding:0;background:#1a1328;border:2px solid var(--jade);color:var(--jade);font:inherit;font-size:11px;border-radius:0;cursor:pointer}
+.pgrid button:disabled{border-color:#6a2a2a;color:#a85a5a;cursor:not-allowed;background:#201018}
+.pgrid button[data-sw="1"]{border-color:#5aa0ff;color:#8ec0ff}
+.pgrid button[data-on="1"]{background:var(--gold);color:#000;border-color:var(--gold)}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap}
+.pend{display:flex;justify-content:space-between;max-width:195px;font-size:11px;color:var(--dim);margin-top:2px}
+#battleCv.place{cursor:crosshair;border-color:var(--gold)}
 .buffs{display:flex;flex-wrap:wrap;gap:6px;min-height:26px;margin:8px 0}
 .chip{font-size:12px;padding:1px 8px;border:2px solid var(--gold);color:var(--gold);background:#2d2210}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -227,9 +236,10 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
     <div class="ph"><h2 id="stageName">当阳桥</h2><span class="rnote" id="stageDesc"></span></div>
     <div class="hud"><span class="num" id="hudRound">备战</span><div class="wave" id="waveInfo"></div></div>
     <div class="stage"><canvas id="battleCv" class="cv" width="320" height="168" aria-label="战场"></canvas><div id="banner"></div></div>
+    <div id="placeBar" class="tgt" hidden><div style="min-width:0;flex:1 1 220px"><div id="placeText"></div><div id="placeGrid" class="pgrid"></div><div class="pend"><span>◀ 营寨</span><span>前线 ▶</span></div></div><div class="pbtns"><button class="btn small" id="placeAuto">自动安排</button><button class="btn small" id="placeCancel">取消</button></div></div>
     <div class="startrow"><button class="btn big go" id="startBtn">开始回合</button></div>
     <div class="skills" id="skills"></div>
-    <div class="ph" style="margin-bottom:6px"><h2>战场编制</h2><span class="rnote">新兵可上场，也可拿去给已有的兵升星</span><button class="btn small" id="capBtn">扩编</button></div>
+    <div class="ph" style="margin-bottom:6px"><h2>战场编制</h2><span class="rnote">新兵可上场或升星；备战时点击场上的兵可调整站位</span><button class="btn small" id="capBtn">扩编</button></div>
     <div class="roster" id="roster"></div>
    </section>
    <section class="panel" id="pLow">
@@ -287,10 +297,27 @@ const U=[
  {k:'guard',n:'虎卫',t:1,enemyOnly:true,hp:260,atk:24,rng:16,spd:12,cd:1.0,look:{helm:'#c0a030',armor:'#3b5a9a',weapon:'halberd',shield:true,plume:'#d04030'}}
 ];
 const UBY={};U.forEach(u=>UBY[u.k]=u);
-const BOSS={k:'xiahou',n:'夏侯杰',t:2,hp:3400,atk:50,rng:24,spd:9,cd:1.2,cleave:true,boss:true,look:{helm:'#2b3c7a',armor:'#3a56a8',weapon:'halberd',beard:true,cape:'#1a2a5a',plume:'#e8e8f0',big:true}};
-UBY.xiahou=BOSS;
+/* 首领：都带兵种属性 cls，参与「弓克枪、枪克盾、盾克弓」；bs 是首领自己的技能，bsCd 为间隔秒数。
+   mini=小首领（第6回合），否则是大首领（最后一回合）。每局每档随机出现其中一名 */
+const BOSSES=[
+ {k:'caoren',n:'曹仁',tag:'小首领',t:2,cls:'shield',hp:1800,atk:30,rng:16,spd:9,cd:1.1,boss:true,mini:true,bs:'ironwall',bsCd:9,gold:120,
+  desc:'每9秒举盾「铁壁」，3秒内受到的伤害降低60%。',
+  look:{keep:true,helm:'#8a7a30',armor:'#4a5a96',weapon:'sword',shield:true,cape:'#1a2a5a',plume:'#e8e8f0'}},
+ {k:'xiahouyuan',n:'夏侯渊',tag:'小首领',t:2,cls:'bow',hp:1200,atk:26,rng:96,spd:9,cd:1.0,ranged:true,boss:true,mini:true,bs:'rain',bsCd:9,gold:120,
+  desc:'每9秒放「箭雨」，攻击我军全体。',
+  look:{keep:true,helm:'#2b3c7a',armor:'#3a4a8a',weapon:'bow',cape:'#1a2a5a',plume:'#d04030'}},
+ {k:'xiahoujie',n:'夏侯杰',tag:'大首领',t:2,cls:'spear',hp:3400,atk:50,rng:24,spd:9,cd:1.2,cleave:true,boss:true,bs:'smash',bsCd:12,gold:250,
+  desc:'每12秒「震地」，重创并眩晕身前的我军。',
+  look:{helm:'#2b3c7a',armor:'#3a56a8',weapon:'halberd',beard:true,cape:'#1a2a5a',plume:'#e8e8f0',big:true}},
+ {k:'xuchu',n:'许褚',tag:'大首领',t:2,cls:'shield',hp:4000,atk:41,rng:22,spd:9,cd:1.1,cleave:true,boss:true,bs:'enrage',bsCd:0,gold:250,
+  desc:'生命低于一半时「虎痴」狂暴，攻击和速度大增。',
+  look:{helm:'#5a4a3a',armor:'#7a6048',weapon:'sword',shield:true,beard:true,cape:'#3a2a1a',plume:'#c8a030',big:true}}
+];
+BOSSES.forEach(b=>UBY[b.k]=b);
 const bySym=s=>U.filter(u=>u.sym===s&&!u.enemyOnly);
 const BEATS={bow:'spear',spear:'shield',shield:'bow'};
+const counterOf=c=>Object.keys(BEATS).find(k=>BEATS[k]===c);   /* 谁克制 c */
+const CLSN={bow:'弓',shield:'盾',spear:'枪'};
 function counterMul(a,d){
  if(!a.cls||!d.cls)return 1;
  if(BEATS[a.cls]===d.cls)return 1.5;
@@ -350,8 +377,21 @@ const STAGES={
  dangyang:{id:'dangyang',name:'当阳桥',desc:'张飞横矛立马，曹军源源不断。守住营寨，撑过十二回合。',rounds:12,eventRounds:[3,6,9],
   paint:paintDangyang,
   scale:r=>[1+0.13*(r-1),1+0.08*(r-1)],
+  /* 首领回合：每局从候选里随机一名（开局时抽好，存在 S.bossPick） */
+  bossRounds:{6:['caoren','xiahouyuan'],12:['xiahoujie','xuchu']},
   waveFor(r){
-   if(r===this.rounds)return{boss:true,dom:'',list:['xiahou','guard','guard','shield','shield','archer','archer','spear','spear']};
+   const bk=S&&S.bossPick&&S.bossPick[r];
+   if(bk){
+    const b=UBY[bk],mini=!!b.mini,list=[],own={bow:'archer',shield:'shield',spear:'spear'}[b.cls],all3=['archer','shield','spear'];
+    const n=mini?5:8;
+    for(let i=0;i<n;i++){
+     if(!mini&&i<2)list.push('guard');
+     else list.push(Math.random()<0.6?own:pick(all3));
+    }
+    if(mini&&Math.random()<0.6)list.push(pick(['cavalry','sage']));
+    list.splice(Math.min(2,list.length),0,bk);       /* 先出几名亲兵，首领压阵 */
+    return{boss:true,mini,bk,dom:own,list};
+   }
    const n=2+Math.floor(r*0.9),dom=pick(['archer','shield','spear']),list=[];
    const rp=Math.min(0.45,Math.max(0,(r-2)*0.07));
    for(let i=0;i<n;i++){
@@ -403,8 +443,8 @@ function spriteCanvas(def,fac){
  const c=document.createElement('canvas');c.width=W*s;c.height=H*s;
  const g=c.getContext('2d');g.imageSmoothingEnabled=false;
  const P=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x*s,y*s,w*s,h*s)};
- const wei=fac==='wei',own=wei&&!L.big;
- const armor=own?'#3a56a8':L.armor,helm=own?'#2c3c7a':L.helm,cape=wei?'#1c2a66':L.cape,plume=wei?'#e6e8f2':L.plume;
+ const wei=fac==='wei',wk=wei&&!L.keep&&!L.big,own=wk;
+ const armor=own?'#3a56a8':L.armor,helm=own?'#2c3c7a':L.helm,cape=wk?'#1c2a66':L.cape,plume=wk?'#e6e8f2':L.plume;
  const skin='#e8b88a',dk='#241822',wood='#8a6a40',steel='#dfe2ec',gold='#e0b030';
  const y0=L.mount?22:27;
  P(3,26,18,2,'rgba(0,0,0,.35)');
@@ -576,7 +616,7 @@ function slotAnimate(dt){
 /* ===== 战场（右中） ===== */
 const BW=320,BH=168;
 const B={r:null,scene:null,cam:null,bg:null,tex:{},units:[],proj:[],parts:[],zones:[],glints:[],clouds:[],shake:0,t:0};
-const ROWS=[-44,-52,-60];           /* 三条纵深行：脚底的世界坐标 y */
+const ROWS=[-44,-55,-66];           /* 三条纵深行：脚底的世界坐标 y */
 const BASE_X=-140,SPAWN_E=150,HOLD_X=118;
 const SPD_MULT=1.6;
 try{
@@ -601,6 +641,22 @@ function starTex(n){
   g.fillStyle='#000';g.fillRect(x+1,0,4,6);g.fillRect(x,1,6,4);
   g.fillStyle=col;g.fillRect(x+2,1,2,4);g.fillRect(x+1,2,4,2);
  }
+ return B.tex[key]=mkTex(c);
+}
+/* 首领头顶名牌：名字·属性 */
+function tagTex(def){
+ const key='tag'+def.k;
+ if(B.tex[key])return B.tex[key];
+ const txt=def.n+'·'+(CLSN[def.cls]||'');
+ const font="10px 'DotGothic16','Microsoft YaHei','PingFang SC',sans-serif";
+ const c=document.createElement('canvas'),g=c.getContext('2d');
+ g.font=font;
+ const w=Math.ceil(g.measureText(txt).width)+8;
+ c.width=w;c.height=13;
+ const g2=c.getContext('2d');g2.font=font;g2.textBaseline='middle';
+ g2.fillStyle='rgba(0,0,0,.72)';g2.fillRect(0,0,w,13);
+ g2.fillStyle=def.mini?'#ffb020':'#ff6a5a';g2.fillRect(0,0,2,13);
+ g2.fillStyle=def.mini?'#ffd98a':'#ffb0a0';g2.fillText(txt,5,7);
  return B.tex[key]=mkTex(c);
 }
 const barGeo=GL_OK?(()=>{const g=new THREE.PlaneGeometry(1,1);g.translate(0.5,0,0);return g})():null;
@@ -636,19 +692,21 @@ function makeUnit(def,side,hpm,atm,rid,star){
  const s=def.look.big?2:1,H=28*s,Wd=24*s;
  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(Wd,H),mat({map:unitTex(def,fac)}));
  if(side==='e')mesh.scale.x=-1;
- const bw=def.look.big?30:14;
+ const bw=def.look.big?30:(def.mini?22:14);
  const bg=new THREE.Mesh(sqGeo,mat({color:0x000000,opacity:.75}));bg.scale.set(bw+2,4,1);
  const fg=new THREE.Mesh(barGeo,mat({color:side==='p'?0x46c58a:0xe2503a}));
  const st=star||1,sm=starMul(st);
  /* 星级标记：我军头顶显示 ★ */
  const stars=new THREE.Mesh(sqGeo,mat({map:starTex(st)}));stars.scale.set(st*6,6,1);
  if(side==='e')stars.visible=false;   /* 敌军不显示星级 */
- [mesh,bg,fg,stars].forEach(m=>B.scene.add(m));
+ let tag=null;
+ if(def.boss){const tt=tagTex(def);tag=new THREE.Mesh(sqGeo,mat({map:tt}));tag.scale.set(tt.image.width,tt.image.height,1)}
+ [mesh,bg,fg,stars,tag].forEach(m=>{if(m)B.scene.add(m)});
  const hp=def.hp*hpm*(side==='p'?M.hp:1)*sm;
  const u={side,def,rid,star:st,hp,maxhp:hp,atk:def.atk*atm*sm,
   x:side==='p'?BASE_X+4+Math.random()*8:SPAWN_E-Math.random()*6,row:rnd(3),
   cd:Math.random()*0.5,mesh,bg,fg,stars,bw,H,s,flash:0,lunge:0,anim:Math.random()*6,dead:false,
-  stun:0,inv:0,rage:0,tint:-1,moving:false};
+  stun:0,inv:0,rage:0,tint:-1,moving:false,tag,bsT:(def.bsCd||0)*0.6,drT:0,enraged:false,spdMul:1};
  B.units.push(u);
  placeUnit(u);
  return u;
@@ -665,9 +723,10 @@ function placeUnit(u){
  u.fg.scale.set(Math.max(0.01,u.bw*f),2,1);
  u.fg.position.set(Math.round(u.x-u.bw/2),Math.round(top+2),0);u.fg.renderOrder=u.mesh.renderOrder+2;
  u.stars.position.set(Math.round(u.x-u.star*3),Math.round(top+9),0);u.stars.renderOrder=u.mesh.renderOrder+3;
+ if(u.tag){u.tag.position.set(Math.round(u.x),Math.round(top+(u.side==='e'?10:17)),0);u.tag.renderOrder=u.mesh.renderOrder+3}
 }
 function removeUnit(u){
- [u.mesh,u.bg,u.fg,u.stars].forEach(m=>{B.scene.remove(m);if(m.material)m.material.dispose()});
+ [u.mesh,u.bg,u.fg,u.stars,u.tag].forEach(m=>{if(!m)return;B.scene.remove(m);if(m.material)m.material.dispose()});
 }
 /* 升星：保留当前生命比例，按新旧倍率重算上限与攻击 */
 function applyStar(u,star){
@@ -699,6 +758,7 @@ function curAtkMul(u){
 function hitUnit(t,dmg,fromSide){
  if(t.dead||t.inv>0)return;
  if(t.side==='p'&&S.wall>0)dmg*=0.4;
+ if(t.drT>0)dmg*=0.4;
  t.hp-=dmg;t.flash=0.1;
  if(t.hp<=0)killUnit(t);
 }
@@ -707,11 +767,12 @@ function killUnit(t){
  burst(t.x,ROWS[t.row]+12,t.side==='p'?0x46c58a:0xe2503a,6);
  removeUnit(t);
  if(t.side==='e'){
-  const g=Math.round((t.def.boss?200:KILL_GOLD[t.def.t])*M.gold);
+  const g=Math.round((t.def.boss?t.def.gold:KILL_GOLD[t.def.t])*M.gold);
   S.gold+=g;S.kills++;S.earned+=g;S.roundGold+=g;
   sfx(520,.04,'square');
-  if(t.def.boss)log('击杀首领 夏侯杰！+'+g+'金','g');
-  if(!t.def.boss&&Math.random()<0.06)dropItem();
+  if(t.def.boss)log('击杀'+t.def.tag+'「'+t.def.n+'」！+'+g+'金'+(t.def.mini?'，必掉道具':''),'g');
+  if(t.def.mini)dropItem();
+  else if(!t.def.boss&&Math.random()<0.06)dropItem();
  }
 }
 function dropItem(){
@@ -726,6 +787,35 @@ const enemiesOf=()=>B.units.filter(o=>!o.dead&&o.side==='e');
 const alliesOf=()=>B.units.filter(o=>!o.dead&&o.side==='p');
 const skillUnits=id=>B.units.filter(u=>!u.dead&&u.side==='p'&&u.def.skill===id);
 
+/* 首领自己的技能（自动释放） */
+function bossThink(u,dt){
+ const bs=u.def.bs;
+ if(bs==='enrage'){
+  if(!u.enraged&&u.hp<u.maxhp*0.5){
+   u.enraged=true;u.atk*=1.5;u.spdMul=1.4;B.shake=0.4;
+   banner(u.def.n+'「虎痴」');log(u.def.n+'狂暴了！攻击和速度大增','b');sfx(140,.3,'sawtooth');
+  }
+  return;
+ }
+ u.bsT-=dt;
+ if(u.bsT>0)return;
+ const al=alliesOf();
+ if(!al.length){u.bsT=0.5;return}
+ if(bs==='ironwall'){
+  u.drT=3;u.bsT=u.def.bsCd;
+  burst(u.x,ROWS[u.row]+14,0xa8d0ff,6);banner(u.def.n+'「铁壁」');log(u.def.n+'举盾：3秒内受到的伤害降低60%','b');
+ }else if(bs==='rain'){
+  u.bsT=u.def.bsCd;
+  al.forEach(a=>{burst(a.x,ROWS[a.row]+24,0xf4e9c8,3);hitUnit(a,u.atk*1.1*counterMul(u.def,a.def),'e')});
+  banner(u.def.n+'「箭雨」');log(u.def.n+'放出箭雨，攻击我军全体','b');sfx(300,.2,'sawtooth');
+ }else if(bs==='smash'){
+  const hit=al.filter(a=>Math.abs(a.x-u.x)<=60);
+  if(!hit.length){u.bsT=0.5;return}
+  u.bsT=u.def.bsCd;u.lunge=8;B.shake=0.45;
+  hit.forEach(a=>{burst(a.x,ROWS[a.row]+12,0xffd23a,4);hitUnit(a,u.atk*1.0*counterMul(u.def,a.def),'e');if(!a.dead)a.stun=Math.max(a.stun,1)});
+  banner(u.def.n+'「震地」');log(u.def.n+'震地，'+hit.length+' 名我军被击晕','b');sfx(120,.3,'sawtooth');
+ }
+}
 function simBattle(dt){
  if(S.drum>0)S.drum=Math.max(0,S.drum-dt);
  if(S.wall>0)S.wall=Math.max(0,S.wall-dt);
@@ -741,24 +831,32 @@ function simBattle(dt){
   if(z.t<=0)B.zones.splice(i,1);
  }
  const all=B.units;
+ /* 场上还有敌人时，我军可以一直压到敌方出生点；没有敌人就停在桥头等下一批 */
+ const cap=all.some(o=>!o.dead&&o.side==='e')?SPAWN_E+6:HOLD_X;
  for(const u of all){
   if(u.dead)continue;
   u.anim+=dt;
   if(u.lunge>0)u.lunge=Math.max(0,u.lunge-dt*40);
   if(u.inv>0)u.inv-=dt;
   if(u.rage>0)u.rage-=dt;
+  if(u.drT>0)u.drT-=dt;
   u.cd-=dt;
   u.moving=false;
   if(u.stun>0){u.stun-=dt;continue}
+  if(u.def.bs)bossThink(u,dt);
   const dir=u.side==='p'?1:-1;
-  let target=null,best=1e9;
+  /* 索敌：优先看前方最近的敌人；前方没人时，我军回头追身后的敌人（冲锋、七进七出冲过头后用得上），敌军只打射程内的 */
+  let target=null,best=1e9,behind=null,bd=1e9;
   for(const o of all){
    if(o.dead||o.side===u.side)continue;
    const d=(o.x-u.x)*dir;
-   if(d>-4&&d<best){best=d;target=o}
+   if(d>-4){if(d<best){best=d;target=o}}
+   else{const a=-d;if(a<bd){bd=a;behind=o}}
   }
   const rng=u.def.rng;
-  if(target&&best<=rng){
+  let dist=best,mdir=dir;
+  if(!target&&behind&&(u.side==='p'||bd<=rng)){target=behind;dist=bd;mdir=-dir}
+  if(target&&dist<=rng){
    if(u.cd<=0){
     u.cd=u.def.cd;
     const dmg=u.atk*curAtkMul(u);
@@ -767,7 +865,7 @@ function simBattle(dt){
     else{
      u.lunge=5;
      if(u.def.cleave){
-      for(const o of all){if(o.dead||o.side===u.side)continue;const d=(o.x-u.x)*dir;if(d>-4&&d<=rng+10)hitUnit(o,(o===target?dmg:dmg*0.7)*counterMul(u.def,o.def),u.side)}
+      for(const o of all){if(o.dead||o.side===u.side)continue;const d=(o.x-u.x)*mdir;if(d>-4&&d<=rng+10)hitUnit(o,(o===target?dmg:dmg*0.7)*counterMul(u.def,o.def),u.side)}
      }else hitUnit(target,dmg*counterMul(u.def,target.def),u.side);
      if(u.side==='p')sfx(160,.03,'sawtooth');
     }
@@ -776,11 +874,15 @@ function simBattle(dt){
    if(u.cd<=0){u.cd=u.def.cd;u.lunge=4;hitBase(u.atk)}
   }else{
    let blocked=false;
-   if(u.side==='p'&&u.x>=HOLD_X)blocked=true;
-   else for(const o of all){if(o===u||o.dead||o.side!==u.side||o.row!==u.row)continue;const d=(o.x-u.x)*dir;if(d>0&&d<9){blocked=true;break}}
+   if(u.side==='p'&&mdir===dir&&u.x>=cap)blocked=true;
+   else for(const o of all){
+    if(o===u||o.dead||o.side!==u.side||o.row!==u.row)continue;
+    if(rng<=30&&o.def.rng>30)continue;          /* 近战可以穿过自己人的远程兵，不会被卡在后面 */
+    const d=(o.x-u.x)*mdir;if(d>0&&d<9){blocked=true;break}
+   }
    if(!blocked){
     u.moving=true;
-    u.x+=dir*u.def.spd*SPD_MULT*(u.rage>0?2:1)*dt;
+    u.x+=mdir*u.def.spd*SPD_MULT*(u.rage>0?2:1)*u.spdMul*dt;
    }
   }
  }
@@ -854,7 +956,7 @@ function battleAnimate(dt){
  B.t+=dt;
  for(const u of B.units){
   if(u.flash>0)u.flash-=dt;
-  const tint=u.flash>0?0xff6a6a:(u.inv>0?0xffe27a:(u.stun>0?0x9aa0ff:0xffffff));
+  const tint=u.flash>0?0xff6a6a:(u.inv>0?0xffe27a:(u.stun>0?0x9aa0ff:(u.drT>0?0xa8d0ff:(u.enraged?0xff9a8a:0xffffff))));
   if(u.tint!==tint){u.tint=tint;u.mesh.material.color.setHex(tint)}
   placeUnit(u);
  }
@@ -953,7 +1055,9 @@ function newGame(stageId){
  S={stage:stageId,gold:120,baseHp:120,baseMax:120,round:0,phase:'prep',kills:0,lost:0,spins:0,earned:0,roundGold:0,
   lvl:1,luck:0,inv:[],sel:-1,buffs:{luck:0,free:false},lockCol:-1,grid:null,committed:true,wins:[],target:null,
   roster:[],rid:0,cap:8,capLv:0,cds:{},wall:0,drum:0,paused:false,speed:1,over:false,spinning:false,modal:false,
-  spawnQ:[],spawnT:0,waveScale:[1,1],wave:null,baseHurt:0,loot:[],lootMode:null};
+  spawnQ:[],spawnT:0,waveScale:[1,1],wave:null,baseHurt:0,loot:[],lootMode:null,placing:null,bossPick:{}};
+ for(const r in (STAGE.bossRounds||{}))S.bossPick[r]=pick(STAGE.bossRounds[r]);   /* 每局随机抽定本局的小首领和大首领 */
+ clearPlaceVisual();
  refreshMods();
  clearBattle();
  if(GL_OK){setStageBg(STAGE);slotClearFx();slotMarkPicks([]);slotSet(['bow','shield','spear','shield','spear','bow','spear','bow','shield'])}
@@ -1024,6 +1128,7 @@ function banner(t){const b=$('#banner');b.textContent=t;b.classList.remove('show
 
 /* ===== 拉霸与结算 ===== */
 function spin(){
+ if(S.placing&&S.placing.kind==='move')cancelPlace();
  if(S.over||S.modal||S.spinning||!GL_OK)return;
  const cost=S.buffs.free?0:spinCost();
  if(S.gold<cost){info('金钱不足，需要 '+cost+' 金。');bump('#stGold');sfx(110,.15,'sawtooth');return}
@@ -1138,12 +1243,18 @@ function renderLoot(){
 function lootDeploy(i,rerender){
  const it=S.loot[i];if(!it)return false;
  if(capUsed()>=S.cap)return false;
+ if(rerender===false)return deployAt(i,autoSlot(it.def));   /* 「全部上场」：自动安排位置 */
+ beginPlace({kind:'loot',idx:i,def:it.def,star:it.star});    /* 单个上场：让玩家在战场上选位置 */
+ return true;
+}
+function deployAt(i,pos){
+ const it=S.loot[i];if(!it)return false;
  const e=addUnit(it.def,it.star);
- if(S.phase==='battle'){const u=makeUnit(e.def,'p',1,1,e.id,e.star);u.row=rnd(3);if(e.def.skill&&!(S.cds[e.def.skill]>0))S.cds[e.def.skill]=2}
+ e.pos=pos||autoSlot(it.def,e.id)||{row:e.id%3,col:0};
+ if(S.phase==='battle'){const u=makeUnit(e.def,'p',1,1,e.id,e.star);u.row=e.pos.row;u.x=slotX(e.pos.col);if(e.def.skill&&!(S.cds[e.def.skill]>0))S.cds[e.def.skill]=2}
  else refreshFormation();
- log('派上战场：'+e.def.n+' '+starTxt(e.star),'p');
+ log('派上战场：'+e.def.n+' '+starTxt(e.star)+'（第'+(e.pos.row+1)+'行第'+(e.pos.col+1)+'列）','p');
  S.loot.splice(i,1);S.lootMode=null;
- if(rerender!==false){sfx(660,.12,'triangle');renderLoot()}
  return true;
 }
 function lootUpgrade(i,rid){
@@ -1183,16 +1294,193 @@ function expandCap(){
  if(S.gold<c){log('扩编需要 '+c+' 金','w');bump('#stGold');return}
  S.gold-=c;S.capLv++;S.cap=8+2*S.capLv;sfx(520,.1,'triangle');log('营位扩到 '+S.cap,'w');
 }
-/* 备战时把编制的兵摆在营寨前 */
+/* ===== 站位：我军阵地 3 行 × 6 列，列号越大越靠前线 =====
+   新兵上场时要自己选位置；备战时点击场上的兵可以移动或和别的兵换位 */
+const PCOLS=6,PGAP=16;
+const slotX=c=>BASE_X+12+c*PGAP;
+const MARKS={list:[],ghost:null};
+function slotBusy(row,col,ignoreRid){
+ if(S.phase==='prep')return S.roster.some(r=>r.id!==ignoreRid&&r.pos&&r.pos.row===row&&r.pos.col===col);
+ const sx=slotX(col);   /* 战斗中兵会前进，只看此刻脚下真的站着谁 */
+ return B.units.some(u=>!u.dead&&u.side==='p'&&u.rid!==ignoreRid&&u.row===row&&Math.abs(u.x-sx)<8);
+}
+const occupantAt=(row,col)=>S.roster.find(r=>r.pos&&r.pos.row===row&&r.pos.col===col);
+/* 自动安排：远程优先后排，近战优先前排，同一列里尽量分散到不同的行 */
+function autoSlot(def,ignoreRid){
+ const cols=def.rng>30?[0,1,2,3,4,5]:[5,4,3,2,1,0];
+ let best=null,bs=1e9;
+ for(let ci=0;ci<cols.length;ci++)for(let r=0;r<3;r++){
+  const c=cols[ci];
+  if(slotBusy(r,c,ignoreRid))continue;
+  const load=S.roster.filter(x=>x.pos&&x.pos.row===r).length;
+  const score=ci*100+load;
+  if(score<bs){bs=score;best={row:r,col:c}}
+ }
+ return best;
+}
+function ensurePos(){S.roster.forEach(r=>{if(!r.pos)r.pos=autoSlot(r.def,r.id)||{row:r.id%3,col:0}})}
+function markTex(kind){
+ const key='mk'+kind;
+ if(B.tex[key])return B.tex[key];
+ const c=document.createElement('canvas');c.width=16;c.height=10;
+ const g=c.getContext('2d');
+ const col={free:'#46c58a',busy:'#e2503a',hover:'#ffc83a',swap:'#5aa0ff',faint:'#a99bbd'}[kind];
+ g.fillStyle=col;
+ g.globalAlpha=kind==='hover'?.55:(kind==='faint'?0:(kind==='busy'?.3:.2));
+ g.fillRect(1,1,14,8);
+ g.globalAlpha=kind==='faint'?.45:1;
+ for(let x=0;x<16;x+=4){g.fillRect(x,0,2,1);g.fillRect(x,9,2,1)}
+ for(let y=0;y<10;y+=4){g.fillRect(0,y,1,2);g.fillRect(15,y,1,2)}
+ return B.tex[key]=mkTex(c);
+}
+function setMark(m,kind){const t=markTex(kind);if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
+function ensureMarks(){
+ if(!GL_OK||MARKS.list.length)return;
+ for(let r=0;r<3;r++)for(let c=0;c<PCOLS;c++){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(PGAP,10),mat({map:markTex('faint')}));
+  m.position.set(slotX(c),ROWS[r]+4,0);m.renderOrder=20;m.visible=false;m.userData={row:r,col:c};
+  B.scene.add(m);MARKS.list.push(m);
+ }
+}
+/* 不在选位时：备战阶段淡淡地画出空位，战斗中隐藏 */
+function refreshMarks(){
+ if(!GL_OK)return;
+ ensureMarks();
+ if(S.placing){updatePlaceUI();return}
+ MARKS.list.forEach(m=>{
+  const show=S.phase==='prep'&&!slotBusy(m.userData.row,m.userData.col);
+  m.visible=show;if(show)setMark(m,'faint');
+ });
+}
+function clearPlaceVisual(){
+ $('#placeBar').hidden=true;$('#battleCv').classList.remove('place');
+ if(GL_OK){
+  MARKS.list.forEach(m=>m.visible=false);
+  if(MARKS.ghost){B.scene.remove(MARKS.ghost);MARKS.ghost.material.dispose();MARKS.ghost=null}
+ }
+}
+function buildPlaceGrid(){
+ const box=$('#placeGrid');box.innerHTML='';
+ for(let r=0;r<3;r++)for(let c=0;c<PCOLS;c++){
+  const b=document.createElement('button');b.dataset.r=r;b.dataset.c=c;
+  b.setAttribute('aria-label','第'+(r+1)+'行第'+(c+1)+'列');
+  b.onclick=()=>placeAt(r,c);
+  b.onmouseenter=b.onfocus=()=>setPlaceHover(r,c);
+  box.appendChild(b);
+ }
+}
+function setPlaceHover(row,col){
+ const p=S.placing;if(!p)return;
+ if(p.hover&&p.hover.row===row&&p.hover.col===col)return;
+ p.hover={row,col};updatePlaceUI();
+}
+function updatePlaceUI(){
+ const p=S.placing;if(!p||!GL_OK)return;
+ ensureMarks();
+ const hv=p.hover;
+ MARKS.list.forEach(m=>{
+  const {row,col}=m.userData,busy=slotBusy(row,col,p.rid);
+  const isHv=hv&&hv.row===row&&hv.col===col;
+  setMark(m,isHv?'hover':(busy?(p.kind==='move'?'swap':'busy'):'free'));
+  m.visible=true;
+ });
+ if(!MARKS.ghost){
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(24,28),mat({map:unitTex(p.def,'shu'),opacity:.7}));
+  g.renderOrder=450;B.scene.add(g);MARKS.ghost=g;
+ }
+ const g=MARKS.ghost;
+ g.visible=!!hv;
+ if(hv)g.position.set(slotX(hv.col),ROWS[hv.row]-1+14,0);
+ const kids=$('#placeGrid').children;
+ for(let i=0;i<kids.length;i++){
+  const b=kids[i],row=+b.dataset.r,col=+b.dataset.c,busy=slotBusy(row,col,p.rid);
+  const occ=S.phase==='prep'?S.roster.find(x=>x.pos&&x.pos.row===row&&x.pos.col===col&&x.id!==p.rid):null;
+  b.disabled=p.kind==='loot'&&busy;
+  b.dataset.sw=(p.kind==='move'&&busy)?'1':'0';
+  b.dataset.on=(hv&&hv.row===row&&hv.col===col)?'1':'0';
+  const t=occ?occ.def.n[0]:(busy?'兵':'+');
+  if(b.textContent!==t)b.textContent=t;
+ }
+ const nm=p.def.n+' '+starTxt(p.star);
+ $('#placeText').textContent=p.kind==='loot'
+  ?'放置【'+nm+'】：点战场上的绿框，或点下面的格子。远程放后排，近战放前排。'
+  :'调整站位【'+nm+'】：点绿框移动，点蓝框和那名兵换位。';
+}
+function beginPlace(spec){
+ if(!GL_OK)return;
+ cancelTarget();
+ ensureMarks();
+ S.placing=Object.assign({hover:null},spec);
+ if(spec.kind==='loot'){
+  $('#modal').hidden=true;
+  S.placing.hover=autoSlot(spec.def,spec.rid);   /* 先给一个推荐位置，幽灵影像立刻显示在场上 */
+ }
+ buildPlaceGrid();updatePlaceUI();
+ $('#placeBar').hidden=false;$('#battleCv').classList.add('place');
+ try{$('#pBattle').scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
+}
+function endPlace(){
+ const p=S.placing;if(!p)return null;
+ S.placing=null;clearPlaceVisual();refreshMarks();
+ return p;
+}
+function cancelPlace(){
+ const p=endPlace();
+ if(p&&p.kind==='loot'){$('#modal').hidden=false;renderLoot()}
+}
+function placeAt(row,col){
+ const p=S.placing;if(!p)return;
+ if(p.kind==='loot'){
+  if(slotBusy(row,col)){info('这个位置已经有兵了，换一个绿框。');return}
+  endPlace();
+  deployAt(p.idx,{row,col});
+  sfx(660,.12,'triangle');
+  $('#modal').hidden=false;renderLoot();
+ }else{
+  const me=S.roster.find(r=>r.id===p.rid);
+  if(S.phase!=='prep'||!me){endPlace();return}
+  if(me.pos.row===row&&me.pos.col===col){endPlace();return}
+  const other=occupantAt(row,col);
+  if(other&&other!==me)other.pos={row:me.pos.row,col:me.pos.col};
+  me.pos={row,col};
+  endPlace();refreshFormation();
+  log((other?'换位：':'移动：')+me.def.n+' → 第'+(row+1)+'行第'+(col+1)+'列','p');sfx(520,.08,'triangle');
+ }
+}
+/* 备战时把编制的兵摆在各自的站位上 */
 function refreshFormation(){
  if(!GL_OK||S.phase!=='prep')return;
- clearBattle();
- S.roster.forEach((r,i)=>{const u=makeUnit(r.def,'p',1,1,r.id,r.star);u.row=i%3;u.x=BASE_X+10+Math.floor(i/3)*14});
+ ensurePos();clearBattle();
+ S.roster.forEach(r=>{const u=makeUnit(r.def,'p',1,1,r.id,r.star);u.row=r.pos.row;u.x=slotX(r.pos.col)});
+ refreshMarks();
+}
+/* 鼠标/手指点战场：选位置，或备战时点选一个兵来挪位置 */
+function worldAt(ev){
+ const r=$('#battleCv').getBoundingClientRect();
+ return{x:(ev.clientX-r.left)/r.width*BW-BW/2,y:BH/2-(ev.clientY-r.top)/r.height*BH};
+}
+function slotAtWorld(w){
+ let best=null,bd=13;
+ for(let r=0;r<3;r++)for(let c=0;c<PCOLS;c++){
+  const d=Math.hypot(w.x-slotX(c),(w.y-(ROWS[r]+5))*1.3);
+  if(d<bd){bd=d;best={row:r,col:c}}
+ }
+ return best;
+}
+function unitAtWorld(w){
+ let best=null,bd=14;
+ for(const u of B.units){
+  if(u.dead||u.side!=='p')continue;
+  const d=Math.hypot(w.x-u.x,w.y-(ROWS[u.row]+12));
+  if(d<bd){bd=d;best=u}
+ }
+ return best;
 }
 
 /* ===== 回合 ===== */
 function interest(){return Math.min(M.interestCap,Math.floor(S.gold/50))}
 function startRound(){
+ if(S.placing&&S.placing.kind==='move')cancelPlace();
  if(S.phase!=='prep'||S.over||S.modal||S.spinning)return;
  cancelTarget();
  if(S.grid&&!S.committed){commitGrid();if(S.modal)return}
@@ -1200,12 +1488,15 @@ function startRound(){
  S.waveScale=STAGE.scale(S.round);
  S.spawnQ=S.wave.list.slice();S.spawnT=0;
  clearBattle();
- S.roster.forEach((r,i)=>{const u=makeUnit(r.def,'p',1,1,r.id,r.star);u.row=i%3});
+ ensurePos();
+ S.roster.forEach(r=>{const u=makeUnit(r.def,'p',1,1,r.id,r.star);u.row=r.pos.row;u.x=slotX(r.pos.col)});
+ refreshMarks();
  S.cds={};
  S.roster.forEach(r=>{if(r.def.skill)S.cds[r.def.skill]=2});
- banner(S.wave.boss?'决战 · 夏侯杰':'第 '+S.round+' 回合');
+ const wb=S.wave.boss?UBY[S.wave.bk]:null;
+ banner(wb?wb.tag+' · '+wb.n:'第 '+S.round+' 回合');
  sfx(300,.2,'sawtooth');
- log('第'+S.round+'回合开战：我军 '+S.roster.length+' 名，敌军 '+S.wave.list.length+' 名'+(S.wave.boss?'，首领夏侯杰压阵！':''),'b');
+ log('第'+S.round+'回合开战：我军 '+S.roster.length+' 名，敌军 '+S.wave.list.length+' 名'+(wb?'，'+wb.tag+'「'+wb.n+'」（'+CLSN[wb.cls]+'属性）压阵！':''),'b');
 }
 function spawnEnemy(k){
  const d=UBY[k],sc=S.waveScale;
@@ -1242,7 +1533,8 @@ function endGame(win){
  S.over=true;S.modal=true;
  $('#modal').hidden=false;
  $('#mTitle').textContent=win?'当阳桥守住了':'营寨失守';
- $('#mText').textContent=win?'夏侯杰被击退，曹军撤离长坂坡。':'曹军冲破了桥头。';
+ const bb=S.bossPick&&UBY[S.bossPick[STAGE.rounds]];
+ $('#mText').textContent=win?(bb?bb.n+'被击退，':'')+'曹军撤离长坂坡。':'曹军冲破了桥头。';
  $('#mBody').innerHTML='<div class="sum">回合 '+Math.min(S.round,STAGE.rounds)+' / '+STAGE.rounds+'<br>击杀敌军 '+S.kills+'，阵亡 '+S.lost+'<br>拉霸 '+S.spins+' 次，累计获得金钱 '+S.earned+'<br>剩余金钱 '+Math.floor(S.gold)+'</div>';
  const f=$('#mFoot');f.innerHTML='';
  const b=document.createElement('button');b.className='btn';b.textContent='再来一局';b.onclick=()=>newGame(S.stage);f.appendChild(b);
@@ -1480,9 +1772,13 @@ function waveText(){
   return'敌军剩余 '+left+' 名。点击技能按钮或按数字键释放。';
  }
  const w=S.wave,cnt={};
+ if(w.boss){
+  const b=UBY[w.bk],ctr=counterOf(b.cls);
+  return'第 '+(S.round+1)+' 回合来袭：'+b.tag+'「'+b.n+'」（'+CLSN[b.cls]+'属性）带 '+(w.list.length-1)+' 名亲兵。'+b.desc+'推荐连「'+CLSN[ctr]+'」，'+CLSN[ctr]+'克'+CLSN[b.cls]+'。';
+ }
  w.list.forEach(k=>{cnt[k]=(cnt[k]||0)+1});
  const txt=Object.keys(cnt).map(k=>UBY[k].n+'×'+cnt[k]).join(' ');
- return'第 '+(S.round+1)+' 回合来袭：'+txt+'。'+(w.boss?'首领夏侯杰带队，全力准备。':(CLS_HINT[w.dom]||''));
+ return'第 '+(S.round+1)+' 回合来袭：'+txt+'。'+(CLS_HINT[w.dom]||'');
 }
 function renderStats(){
  setText('#vGold',String(Math.floor(S.gold)));
@@ -1504,7 +1800,7 @@ function renderStats(){
  const canCommit=S.grid&&!S.committed&&!S.spinning&&S.wins.length>0;
  $('#commitBtn').disabled=!canCommit;
  const last=S.round+1>=STAGE.rounds;
- setText('#startBtn',prep?(last?'开始决战':'开始第 '+(S.round+1)+' 回合'):'战斗中…');
+ setText('#startBtn',prep?(last?'开始决战':(S.wave.boss?'迎战首领 · 第 '+(S.round+1)+' 回合':'开始第 '+(S.round+1)+' 回合')):'战斗中…');
  $('#startBtn').disabled=!prep||S.spinning||S.over;
  setText('#hudRound',prep?'备战':'第'+S.round+'回合');
  setText('#waveInfo',waveText());
@@ -1525,7 +1821,7 @@ function frame(now){
   }
   slotAnimate(dt);battleAnimate(dt);
   renderStats();renderBuffs();renderSkills();renderRoster();
-  rateAcc+=dt;if(rateAcc>0.25){rateAcc=0;renderRates(false)}
+  rateAcc+=dt;if(rateAcc>0.25){rateAcc=0;renderRates(false);if(S.placing)updatePlaceUI()}
   itemAcc+=dt;if(itemAcc>0.5){itemAcc=0;if(S.sel>=0)renderItems()}
  }
  requestAnimationFrame(frame);
@@ -1541,6 +1837,22 @@ $('#upBtn').onclick=upgradeMachine;
 $('#startBtn').onclick=startRound;
 $('#capBtn').onclick=expandCap;
 $('#tgtCancel').onclick=cancelTarget;
+$('#placeCancel').onclick=cancelPlace;
+$('#placeAuto').onclick=()=>{const p=S.placing;if(!p)return;const pos=autoSlot(p.def,p.rid);if(pos)placeAt(pos.row,pos.col)};
+$('#battleCv').addEventListener('pointermove',e=>{
+ if(!S||!S.placing)return;
+ const s=slotAtWorld(worldAt(e));
+ if(s)setPlaceHover(s.row,s.col);
+});
+$('#battleCv').addEventListener('click',e=>{
+ if(!S||S.over)return;
+ const w=worldAt(e);
+ if(S.placing){const s=slotAtWorld(w);if(s)placeAt(s.row,s.col);return}
+ if(S.phase==='prep'&&!S.modal&&!S.spinning){
+  const u=unitAtWorld(w),r=u&&S.roster.find(x=>x.id===u.rid);
+  if(r)beginPlace({kind:'move',def:r.def,star:r.star,rid:r.id});
+ }
+});
 $('#slotCv').addEventListener('click',e=>{if(S&&S.target)onCellPick(slotCellAt(e))});
 $('#rateBtn').onclick=()=>{
  const p=$('#ratePanel'),open=p.hidden;p.hidden=!open;
@@ -1562,6 +1874,7 @@ if(SFX_DEAD||!(window.AudioContext||window.webkitAudioContext)){SFX_DEAD=true;$(
 document.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>gamble(+b.dataset.bet));
 document.addEventListener('keydown',e=>{
  const tag=document.activeElement&&document.activeElement.tagName;
+ if(e.code==='Escape'&&S&&S.placing){cancelPlace();return}
  if(e.code==='Space'&&!/^(BUTTON|SELECT)$/.test(tag)){e.preventDefault();spin();return}
  if(/^Digit[1-9]$/.test(e.code)&&S&&S.phase==='battle'){const r=skRefs[+e.code.slice(5)-1];if(r)castSkill(r.id)}
 });
