@@ -4,7 +4,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap">
 <style>
-/* Layout concept: arcade cabinet split. Left = slot machine over item shelf. Right = status, battlefield with skill bar, log + casino. */
+/* Layout concept: three stacked cabinet panels. 1) console = slot machine + status + item shelf, 2) battlefield at full width, 3) log + casino. */
 :root{color-scheme:dark;
  --bg:#17121f;--panel:#261d36;--panel2:#33274a;--ink:#0c0813;--edge:#6b5a8e;--fg:#f0e4c8;--dim:#a99bbd;
  --gold:#ffc83a;--red:#e2503a;--jade:#46c58a;--pink:#ff5a9a;
@@ -26,9 +26,16 @@ h2{font-size:16px;letter-spacing:.08em}
 .topctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lab{color:var(--dim);font-size:12px}
 select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);font:inherit;padding:4px 8px;border-radius:0}
-/* 左窄右宽：拉霸只占小头，战场拿大头 */
-.main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:20px}
-.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+/* 版面：从上到下三块。指挥台（拉霸机+状态+道具栏）→ 战场（整行宽）→ 战报与赌场 */
+.board{display:flex;flex-direction:column;gap:20px}
+.console{display:grid;gap:10px 20px;align-items:start;grid-template-columns:minmax(0,340px) minmax(0,1fr);grid-template-areas:"slot stats" "slot items" "act items"}
+.c-slot{grid-area:slot;min-width:0}
+.c-stats{grid-area:stats;min-width:0}
+.c-act{grid-area:act;min-width:0}
+.c-items{grid-area:items;min-width:0}
+.console .stgrid{margin-bottom:0}
+.btnrow{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
+.btnrow .btn{min-width:0;white-space:nowrap}
 .panel{background:var(--panel);border:3px solid var(--edge);box-shadow:0 0 0 3px var(--ink),6px 6px 0 3px #0007;padding:10px 12px;min-width:0}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
 .btn{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);padding:5px 10px;font:inherit;cursor:pointer;border-radius:0;box-shadow:inset -3px -3px 0 #0006,inset 3px 3px 0 #ffffff1c;min-height:34px}
@@ -50,7 +57,6 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .rrow b{font-family:var(--f-num);font-size:9px;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
 .rnote{font-size:12px;color:var(--dim)}
 .rsum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;border-top:2px dashed #3a2d52;padding-top:6px;color:var(--gold)}
-.slotwrap{max-width:260px;margin:0 auto;position:relative}
 #slotCv{cursor:default}
 #slotCv.pick{cursor:crosshair;border-color:var(--gold)}
 .tgt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:6px 8px;background:#2d2210;border:3px solid var(--gold);font-size:13px}
@@ -91,7 +97,7 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .hud{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline;margin-bottom:8px;font-size:13px}
 .hud .num{font-family:var(--f-num);font-size:11px;color:var(--gold)}
 .wave{color:var(--dim);font-size:12px}
-.stage{position:relative}
+.stage{position:relative;max-width:1000px;margin:0 auto}
 #banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:28px;letter-spacing:.2em;color:#fff;text-shadow:3px 3px 0 #000,-2px -2px 0 #000;opacity:0;text-align:center}
 #banner.show{animation:ban 1.6s steps(8) forwards}
 @keyframes ban{0%{opacity:0;transform:scale(1.4)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
@@ -137,50 +143,52 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .lname small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 .lbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rchip i{font-style:normal;color:var(--gold);letter-spacing:1px}
-@media (max-width:1000px){.main{gap:14px}.col{gap:14px}}
-/* 手机竖屏：保持左右分栏（左窄右宽），只把内容压紧，不堆叠成一长条 */
-@media (max-width:700px){
+/* 手机和窄屏：指挥台里拉霸机在左、状态列表在右，拉霸键与道具栏整行铺开；战场左右顶满屏幕 */
+@media (max-width:900px){
  #app{padding-block:8px 16px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
  h1{font-size:18px}
  h2{font-size:14px}
  .sub{display:none}
- .main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:8px}
- .col{gap:8px}
- .panel{padding:6px}
+ .top{margin-bottom:10px}
+ .board{gap:10px}
+ .panel{padding:8px}
  .ph{gap:6px}
  .btn{padding:4px 6px}
- .btn.big{font-size:15px;letter-spacing:.05em;padding:6px 8px}
- /* 左栏：拉霸画布顶满宽度；拉霸键独占一行，另两个按钮并排 */
- .slotwrap{max-width:none}
- #pSlot .row .btn{flex:1 1 45%}
- #pSlot .row .btn.big{flex:1 1 100%}
- #pSlot .ph .btn.small{font-size:11px}
- .rates{padding:6px;margin-bottom:6px}
- .rrow{grid-template-columns:28px minmax(0,1fr) 44px;gap:4px;font-size:10px}
+ .console{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"slot stats" "act act" "items items";gap:8px;align-items:stretch}
+ .stgrid{grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:3px}
+ .st{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 6px;position:relative}
+ .st span{font-size:11px;white-space:nowrap}
+ .st b{font-size:10px;margin-top:0;text-align:right;white-space:nowrap}
+ .st.bar i{position:absolute;left:0;bottom:0;height:3px;margin:0}
+ .btnrow{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
+ .btnrow .btn{min-width:0;padding:4px 2px;font-size:12px;line-height:1.25;min-height:44px}
+ .btnrow .btn.big{font-size:15px;letter-spacing:.04em;padding:4px 2px}
+ .buffs{margin:6px 0;min-height:0}
+ .rates{padding:6px;margin-bottom:8px}
+ .rrow{grid-template-columns:32px minmax(0,1fr) 48px;gap:6px;font-size:11px}
  .rrow b{font-size:8px}
  .rnote{font-size:11px}
- .info{font-size:11px;min-height:0}
- .islots{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .info{font-size:11px;min-height:0;margin-top:6px}
+ .islots{gap:4px}
  .islot{font-size:20px}
  .idesc{min-height:0;font-size:12px;padding:6px}
- /* 右栏：状态压成单行小卡，战场紧跟其后 */
- .stgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:6px}
- .st{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 6px;padding:3px 6px}
- .st span{font-size:10px}
- .st b{font-size:10px;margin-top:0}
- .st.bar i{flex:1 0 100%;margin-top:2px;height:4px}
+ .ph .btn.small{font-size:11px}
+ .stage{margin-inline:-8px;max-width:none}
+ .stage .cv{border-left:0;border-right:0}
+ #banner{font-size:22px}
+ .startrow{margin:8px 0 6px}
+ .ctl{margin-bottom:8px}
  .ctl .btn{flex:1 1 auto}
- .skills{grid-template-columns:repeat(2,minmax(0,1fr))}
  .lowgrid{grid-template-columns:minmax(0,1fr);gap:10px}
- #log{height:120px}
+ #log{height:130px}
  .dlg{padding:12px}
 }
-/* 手机横屏：保留左右分栏，整体压紧少滚动 */
+/* 手机横屏：整体压紧少滚动 */
 @media (max-height:520px){
  #app{padding-block:8px 14px}
  .top{margin-bottom:10px}
  h1{font-size:20px}
- .main{gap:12px}.col{gap:12px}
+ .board{gap:12px}
  .panel{padding:8px 10px}
  .info{min-height:0}
  .idesc{min-height:64px}
@@ -201,61 +209,59 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
   <div class="brand"><h1>三国拉霸战</h1><span class="sub">连线招兵 · 技能操控 · 过关斩将</span></div>
   <div class="topctl"><label class="lab" for="stageSel">关卡</label><select id="stageSel"></select><button class="btn small" id="sfxBtn" aria-pressed="true">音效 开</button></div>
  </header>
- <main class="main">
-  <div class="col">
-   <section class="panel" id="pSlot">
-    <div class="ph"><h2>拉霸机 <span id="mLv">Lv.1</span></h2><button class="btn small" id="rateBtn" aria-expanded="true" aria-controls="ratePanel">拉霸比率 收起</button></div>
-    <div id="ratePanel" class="rates"></div>
-    <div class="slotwrap"><canvas id="slotCv" class="cv" width="168" height="192" aria-label="九宫格拉霸机"></canvas></div>
-    <div id="tgtBar" class="tgt" hidden><span id="tgtText"></span><button class="btn small" id="tgtCancel">取消</button></div>
-    <div id="buffs" class="buffs" aria-live="polite"></div>
-    <div class="row"><button class="btn big" id="spinBtn">拉霸</button><button class="btn go" id="commitBtn">结算出阵</button><button class="btn" id="upBtn">升级机器</button></div>
-    <p id="spinInfo" class="info"></p>
-   </section>
-   <section class="panel" id="pItems">
-    <div class="ph"><h2>道具栏 <span id="invCount" class="num">0/6</span></h2><span class="rnote">点选后按钮使用</span></div>
-    <div class="islots" id="islots"></div>
-    <div class="idesc" id="idesc"></div>
-   </section>
-  </div>
-  <div class="col">
-   <section class="panel" id="pStats">
-    <div class="stgrid">
+ <main class="board">
+  <section class="panel" id="pConsole">
+   <div class="ph"><h2>拉霸机 <span id="mLv">Lv.1</span></h2><button class="btn small" id="rateBtn" aria-expanded="true" aria-controls="ratePanel">拉霸比率 收起</button></div>
+   <div id="ratePanel" class="rates"></div>
+   <div class="console">
+    <div class="c-slot"><canvas id="slotCv" class="cv" width="168" height="192" aria-label="九宫格拉霸机"></canvas></div>
+    <div class="stgrid c-stats">
      <div class="st" id="stGold"><span>金钱</span><b id="vGold">0</b></div>
      <div class="st bar" id="stBase"><span>桥头营寨</span><b id="vBase">0</b><i id="baseBar"></i></div>
      <div class="st"><span>回合</span><b id="vRound">0</b></div>
      <div class="st"><span>运势</span><b id="vLuck">0</b></div>
      <div class="st"><span>连线成功率</span><b id="vSucc">0</b></div>
      <div class="st"><span>拉霸费</span><b id="vCost">0</b></div>
-     <div class="st"><span>回合利息</span><b id="vInt">0</b></div>
+     <div class="st" title="回合结束时按存款发放，括号里是上限"><span>回合利息</span><b id="vInt">0</b></div>
      <div class="st"><span>营位</span><b id="vCap">0</b></div>
     </div>
-    <div class="ctl"><button class="btn small" id="pauseBtn" aria-pressed="false">暂停</button><button class="btn small" id="spd1" aria-pressed="true">1×</button><button class="btn small" id="spd2" aria-pressed="false">2×</button><button class="btn small" id="spd3" aria-pressed="false">3×</button><button class="btn small" id="restartBtn">重开</button></div>
-   </section>
-   <section class="panel" id="pBattle">
-    <div class="ph"><h2 id="stageName">当阳桥</h2><span class="rnote" id="stageDesc"></span></div>
-    <div class="hud"><span class="num" id="hudRound">备战</span><div class="wave" id="waveInfo"></div></div>
-    <div class="stage"><canvas id="battleCv" class="cv" width="320" height="168" aria-label="战场"></canvas><div id="banner"></div></div>
-    <div id="placeBar" class="tgt" hidden><div style="min-width:0;flex:1 1 220px"><div id="placeText"></div><div id="placeGrid" class="pgrid"></div><div class="pend"><span>◀ 营寨</span><span>前线 ▶</span></div></div><div class="pbtns"><button class="btn small" id="placeAuto">自动安排</button><button class="btn small" id="placeCancel">取消</button></div></div>
-    <div class="startrow"><button class="btn big go" id="startBtn">开始回合</button></div>
-    <div class="skills" id="skills"></div>
-    <div class="ph" style="margin-bottom:6px"><h2>战场编制</h2><span class="rnote">新兵可上场或升星；备战时点击场上的兵可调整站位</span><button class="btn small" id="capBtn">扩编</button></div>
-    <div class="roster" id="roster"></div>
-   </section>
-   <section class="panel" id="pLow">
-    <div class="lowgrid">
-     <div><div class="ph"><h2>战报</h2></div><ul id="log"></ul></div>
-     <div class="casino" id="casino">
-      <div class="sign">CASINO</div>
-      <h2>赌场区域</h2>
-      <p>这里是赌场：押注金钱，赢了翻倍，输了归零。营寨越危险，运气越好。</p>
-      <div id="gRate"></div>
-      <div class="row"><button class="btn" data-bet="20">押 20</button><button class="btn" data-bet="50">押 50</button><button class="btn" data-bet="100">押 100</button></div>
-      <p id="gInfo"></p>
-     </div>
+    <div class="c-act">
+     <div id="tgtBar" class="tgt" hidden><span id="tgtText"></span><button class="btn small" id="tgtCancel">取消</button></div>
+     <div id="buffs" class="buffs" aria-live="polite"></div>
+     <div class="row btnrow"><button class="btn big" id="spinBtn">拉霸</button><button class="btn go" id="commitBtn">结算出阵</button><button class="btn" id="upBtn">升级机器</button></div>
+     <p id="spinInfo" class="info"></p>
     </div>
-   </section>
-  </div>
+    <div class="c-items">
+     <div class="ph"><h2>道具栏 <span id="invCount" class="num">0/6</span></h2><span class="rnote">点选后按钮使用</span></div>
+     <div class="islots" id="islots"></div>
+     <div class="idesc" id="idesc"></div>
+    </div>
+   </div>
+  </section>
+  <section class="panel" id="pBattle">
+   <div class="ph"><h2 id="stageName">当阳桥</h2><span class="rnote" id="stageDesc"></span></div>
+   <div class="hud"><span class="num" id="hudRound">备战</span><div class="wave" id="waveInfo"></div></div>
+   <div class="stage"><canvas id="battleCv" class="cv" width="320" height="168" aria-label="战场"></canvas><div id="banner"></div></div>
+   <div id="placeBar" class="tgt" hidden><div style="min-width:0;flex:1 1 220px"><div id="placeText"></div><div id="placeGrid" class="pgrid"></div><div class="pend"><span>◀ 营寨</span><span>前线 ▶</span></div></div><div class="pbtns"><button class="btn small" id="placeAuto">自动安排</button><button class="btn small" id="placeCancel">取消</button></div></div>
+   <div class="startrow"><button class="btn big go" id="startBtn">开始回合</button></div>
+   <div class="ctl"><button class="btn small" id="pauseBtn" aria-pressed="false">暂停</button><button class="btn small" id="spd1" aria-pressed="true">1×</button><button class="btn small" id="spd2" aria-pressed="false">2×</button><button class="btn small" id="spd3" aria-pressed="false">3×</button><button class="btn small" id="restartBtn">重开</button></div>
+   <div class="skills" id="skills"></div>
+   <div class="ph" style="margin-bottom:6px"><h2>战场编制</h2><span class="rnote">新兵可上场或升星；备战时点击场上的兵可调整站位</span><button class="btn small" id="capBtn">扩编</button></div>
+   <div class="roster" id="roster"></div>
+  </section>
+  <section class="panel" id="pLow">
+   <div class="lowgrid">
+    <div><div class="ph"><h2>战报</h2></div><ul id="log"></ul></div>
+    <div class="casino" id="casino">
+     <div class="sign">CASINO</div>
+     <h2>赌场区域</h2>
+     <p>这里是赌场：押注金钱，赢了翻倍，输了归零。营寨越危险，运气越好。</p>
+     <div id="gRate"></div>
+     <div class="row"><button class="btn" data-bet="20">押 20</button><button class="btn" data-bet="50">押 50</button><button class="btn" data-bet="100">押 100</button></div>
+     <p id="gInfo"></p>
+    </div>
+   </div>
+  </section>
  </main>
 </div>
 <div id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h2 id="mTitle"></h2><p id="mText"></p><div id="mBody"></div><div id="mFoot" class="row"></div></div></div>
@@ -1782,14 +1788,14 @@ function waveText(){
 }
 function renderStats(){
  setText('#vGold',String(Math.floor(S.gold)));
- setText('#vBase',Math.ceil(S.baseHp)+' / '+S.baseMax);
+ setText('#vBase',Math.ceil(S.baseHp)+'/'+S.baseMax);
  $('#baseBar').style.width=Math.max(0,S.baseHp/S.baseMax*100)+'%';
- setText('#vRound',Math.min(S.phase==='battle'?S.round:S.round+1,STAGE.rounds)+' / '+STAGE.rounds);
+ setText('#vRound',Math.min(S.phase==='battle'?S.round:S.round+1,STAGE.rounds)+'/'+STAGE.rounds);
  setText('#vLuck',String(effLuck()));
  setText('#vSucc',Math.round(rateStat.succ*100)+'%');
  setText('#vCost',S.buffs.free?'0':String(spinCost()));
- setText('#vInt','+'+interest()+'（上限'+M.interestCap+'）');
- setText('#vCap',capUsed()+' / '+S.cap);
+ setText('#vInt','+'+interest()+'(≤'+M.interestCap+')');
+ setText('#vCap',capUsed()+'/'+S.cap);
  setText('#mLv','Lv.'+S.lvl);
  const prep=S.phase==='prep';
  setText('#spinBtn',S.spinning?'转动中':(prep?'拉霸 -'+(S.buffs.free?0:spinCost()):'战斗中拉霸 -'+(S.buffs.free?0:spinCost())));
