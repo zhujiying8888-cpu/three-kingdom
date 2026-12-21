@@ -61,7 +61,7 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 #slotCv.pick{cursor:crosshair;border-color:var(--gold)}
 .tgt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:6px 8px;background:#2d2210;border:3px solid var(--gold);font-size:13px}
 #placeBar{flex-wrap:wrap;align-items:flex-start}
-.pgrid{display:grid;grid-template-columns:repeat(6,minmax(0,30px));gap:3px;margin-top:6px}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,30px));gap:3px;margin-top:6px}
 .pgrid button{height:24px;padding:0;background:#1a1328;border:2px solid var(--jade);color:var(--jade);font:inherit;font-size:11px;border-radius:0;cursor:pointer}
 .pgrid button:disabled{border-color:#6a2a2a;color:#a85a5a;cursor:not-allowed;background:#201018}
 .pgrid button[data-sw="1"]{border-color:#5aa0ff;color:#8ec0ff}
@@ -74,7 +74,6 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .info{font-size:12px;color:var(--dim);margin-top:8px;min-height:54px}
 .islots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:8px}
-.items-panel{max-height:clamp(150px,35vh,280px);overflow:auto;overscroll-behavior:contain}
 .islot{aspect-ratio:1;background:#1a1328;border:3px solid var(--ink);color:var(--fg);font:inherit;font-size:22px;cursor:pointer;position:relative;padding:0;border-radius:0;display:grid;place-items:center}
 .islot[data-kind="active"]{border-color:#9a4a3a;color:#ffb09c}
 .islot[data-kind="passive"]{border-color:#2f7a5a;color:#8ee8be}
@@ -233,8 +232,9 @@ select{background:var(--panel2);color:var(--fg);border:3px solid var(--edge);fon
      <p id="spinInfo" class="info"></p>
     </div>
     <div class="c-items">
-     <div class="ph"><h2>道具栏 <span id="invCount" class="num">0/6</span></h2><div class="topctl"><span class="rnote">点选后按钮使用</span><button class="btn small" id="itemsBtn" aria-expanded="true" aria-controls="itemsPanel">道具栏 收起</button></div></div>
-     <div id="itemsPanel" class="items-panel"><div class="islots" id="islots"></div><div class="idesc" id="idesc"></div></div>
+     <div class="ph"><h2>道具栏 <span id="invCount" class="num">0/6</span></h2><span class="rnote">点选后按钮使用</span></div>
+     <div class="islots" id="islots"></div>
+     <div class="idesc" id="idesc"></div>
     </div>
    </div>
   </section>
@@ -293,8 +293,8 @@ const SYMC={bow:'#b4b8a8',shield:'#b4b8a8',spear:'#b4b8a8',rare:'#5aa0ff',legend
 const U=[
  {k:'archer',n:'弓兵',t:0,cls:'bow',sym:'bow',hp:50,atk:12,rng:80,spd:10,cd:1.2,ranged:true,skill:'volley',look:{helm:'#3e7a4a',armor:'#5a8a5a',weapon:'bow'}},
  {k:'shield',n:'盾兵',t:0,cls:'shield',sym:'shield',hp:130,atk:7,rng:12,spd:11,cd:1.1,skill:'wall',look:{helm:'#6a6a6a',armor:'#7a6a50',weapon:'sword',shield:true}},
- {k:'spear',n:'枪兵',t:0,cls:'spear',sym:'spear',hp:75,atk:11,rng:15,spd:13,cd:1.0,skill:'thrust',look:{helm:'#8a6a3a',armor:'#8f9a7a',weapon:'spear'}},
- {k:'cavalry',n:'骑兵',t:1,sym:'rare',hp:111,atk:15,rng:14,spd:26,cd:0.9,skill:'charge',look:{helm:'#a04040',armor:'#b0803a',weapon:'spear',mount:true}},
+ {k:'spear',n:'枪兵',t:0,cls:'spear',sym:'spear',hp:75,atk:11,rng:15,spd:13,cd:1.0,skill:'rally',look:{helm:'#8a6a3a',armor:'#8f9a7a',weapon:'spear'}},
+ {k:'cavalry',n:'骑兵',t:1,sym:'rare',hp:111,atk:15,rng:14,spd:12,cd:0.9,skill:'stomp',look:{helm:'#a04040',armor:'#b0803a',weapon:'spear',mount:true}},
  {k:'sage',n:'军师',t:1,sym:'rare',hp:67,atk:16,rng:92,spd:10,cd:1.7,magic:true,splash:22,skill:'fire',look:{helm:'#e8e0c0',armor:'#3f8f8a',weapon:'staff'}},
  {k:'medic',n:'军医',t:1,sym:'rare',hp:74,atk:7,rng:70,spd:10,cd:1.4,ranged:true,skill:'heal',look:{helm:'#e8e0c0',armor:'#c8d8c0',weapon:'staff',orb:'#7affb0'}},
  {k:'zhangfei',n:'张飞',t:2,sym:'legend',hp:400,atk:33,rng:18,spd:13,cd:1.0,cleave:true,skill:'roar',look:{helm:'#2a2a2a',armor:'#2f2f3f',weapon:'spear',beard:true,cape:'#a02a20',plume:'#d04030'}},
@@ -335,8 +335,8 @@ function counterMul(a,d){
 const SK={
  volley:{n:'箭雨',cd:14,d:'对全场敌人造成伤害，每多一名弓兵威力+30%。'},
  wall:{n:'盾墙',cd:16,d:'我军受到的伤害降低60%，持续5秒，每多一名盾兵多1秒。'},
- thrust:{n:'突刺',cd:12,d:'所有枪兵向前突刺，贯穿身前敌人，造成2.4倍攻击伤害。'},
- charge:{n:'冲锋',cd:15,d:'骑兵冲穿敌阵，沿途敌人受伤并被击退。'},
+ rally:{n:'战意',cd:14,d:'所有枪兵攻击力+60%，持续8秒，每多一名枪兵多1秒。'},
+ stomp:{n:'踩踏',cd:15,d:'骑兵策马践踏身前一片区域，范围内所有敌人受到2.2倍攻击伤害并眩晕1秒。'},
  fire:{n:'火计',cd:16,d:'在敌军最密集处燃起大火，持续灼烧5秒。'},
  heal:{n:'疗伤',cd:18,d:'我军全体恢复40%生命。'},
  roar:{n:'大喝',cd:26,d:'张飞怒吼，全场敌人眩晕3.5秒并受到伤害。'},
@@ -777,7 +777,7 @@ function shoot(u,t,kind,cm){
 /* ===== 战斗模拟 ===== */
 function curAtkMul(u){
  let m=1;
- if(u.side==='p'){if(S.drum>0)m*=1.4;if(u.rage>0)m*=2.5}
+ if(u.side==='p'){if(S.drum>0)m*=1.4;if(u.rage>0)m*=2.5;if(S.rally>0&&u.def.skill==='rally')m*=1.6}
  return m;
 }
 function hitUnit(t,dmg,fromSide){
@@ -844,6 +844,7 @@ function bossThink(u,dt){
 function simBattle(dt){
  if(S.drum>0)S.drum=Math.max(0,S.drum-dt);
  if(S.wall>0)S.wall=Math.max(0,S.wall-dt);
+ if(S.rally>0)S.rally=Math.max(0,S.rally-dt);
  for(const id in S.cds)if(S.cds[id]>0)S.cds[id]=Math.max(0,S.cds[id]-dt);
  /* 火计地带 */
  for(let i=B.zones.length-1;i>=0;i--){
@@ -936,7 +937,7 @@ function castSkill(id){
  const us=skillUnits(id);
  if(!us.length||S.cds[id]>0)return false;
  const n=us.length,pw=1+0.3*(n-1),en=enemiesOf();
- const needFoe=['volley','thrust','charge','fire','roar','slash'];
+ const needFoe=['volley','fire','roar','slash'];
  if(needFoe.includes(id)&&!en.length){log('场上没有敌人，技能未释放','w');return false}
  switch(id){
   case'volley':
@@ -944,16 +945,25 @@ function castSkill(id){
    arrowRain(en);
    break;
   case'wall':S.wall=5+(n-1);banner('盾墙');break;
-  case'thrust':
-   us.forEach(u=>{u.lunge=8;for(const o of en){if(o.dead)continue;const d=o.x-u.x;if(d>-4&&d<=46){burst(o.x,ROWS[o.row]+12,0xffffff,3);hitUnit(o,u.atk*2.4*curAtkMul(u)*counterMul(u.def,o.def),'p')}}});
-   break;
-  case'charge':
-   us.forEach(u=>{
-    const x0=u.x,x1=Math.min(SPAWN_E-10,u.x+110);
-    for(const o of en){if(o.dead)continue;if(o.x>=x0-4&&o.x<=x1+8){burst(o.x,ROWS[o.row]+12,0xffd23a,4);hitUnit(o,u.atk*3*curAtkMul(u),'p');if(!o.dead)o.x=Math.min(SPAWN_E,o.x+22)}}
-    u.x=x1;
+  case'rally':
+   S.rally=8+(n-1);
+   us.forEach(u=>{u.lunge=6;burst(u.x,ROWS[u.row]+16,0xff6a4a,5)});
+   banner('战意');break;
+  case'stomp':{
+   /* 以每名骑兵身前约 14 处为中心、半径 34 的范围，所有行都算 */
+   const hits=[];
+   us.forEach(u=>{const cx=u.x+14;for(const o of en){if(!o.dead&&Math.abs(o.x-cx)<=34)hits.push([u,o])}});
+   if(!hits.length){log('踩踏范围内没有敌人，技能未释放','w');return false}
+   us.forEach(u=>{u.lunge=6;for(let k=0;k<3;k++)burst(u.x+8+k*10,ROWS[u.row]+3,0xc8a878,3)});
+   const done=new Set();
+   hits.forEach(([u,o])=>{
+    if(o.dead)return;
+    burst(o.x,ROWS[o.row]+8,0xc8a878,4);
+    hitUnit(o,u.atk*2.2*curAtkMul(u),'p');
+    if(!o.dead&&!done.has(o)){o.stun=Math.max(o.stun,1);done.add(o)}
    });
-   banner('冲锋');break;
+   B.shake=Math.max(B.shake,0.25);
+   banner('踩踏');break;}
   case'fire':{
    let c=en[0],bn=-1;
    for(const o of en){let k=0;for(const q of en)if(Math.abs(q.x-o.x)<=45)k++;if(k>bn){bn=k;c=o}}
@@ -1623,7 +1633,7 @@ function endBattle(){
  const before=S.roster.length;
  S.roster=S.roster.filter(r=>alive.has(r.id));
  const dead=before-S.roster.length;S.lost+=dead;
- S.wall=0;S.drum=0;S.cds={};clearZones();clearFx();
+ S.wall=0;S.drum=0;S.rally=0;S.cds={};clearZones();clearFx();
  if(S.round>=STAGE.rounds){endGame(true);return}
  const bonus=10+3*S.round,it=interest();
  S.gold+=bonus+it;S.earned+=bonus+it;
@@ -1790,6 +1800,7 @@ function renderBuffs(){
  if(S.lockCol>=0)a.push('定列：第'+(S.lockCol+1)+'列');
  if(S.drum>0)a.push('战鼓 '+Math.ceil(S.drum)+'s');
  if(S.wall>0)a.push('盾墙 '+Math.ceil(S.wall)+'s');
+ if(S.rally>0)a.push('战意 '+Math.ceil(S.rally)+'s');
  const k=a.join('|');if(cache.buffs===k)return;cache.buffs=k;
  $('#buffs').innerHTML=a.map(t=>'<span class="chip">'+t+'</span>').join('');
 }
@@ -1965,11 +1976,6 @@ $('#rateBtn').onclick=()=>{
  $('#rateBtn').setAttribute('aria-expanded',String(open));
  $('#rateBtn').textContent='拉霸比率 '+(open?'收起':'展开');
 };
-$('#itemsBtn').onclick=()=>{
- const p=$('#itemsPanel'),open=p.hidden;p.hidden=!open;
- $('#itemsBtn').setAttribute('aria-expanded',String(open));
- $('#itemsBtn').textContent='道具栏 '+(open?'收起':'展开');
-};
 $('#pauseBtn').onclick=()=>setPause(!S.paused);
 $('#spd1').onclick=()=>setSpeed(1);$('#spd2').onclick=()=>setSpeed(2);$('#spd3').onclick=()=>setSpeed(3);
 $('#restartBtn').onclick=()=>newGame(S.stage);
@@ -1995,8 +2001,6 @@ renderRates(true);
 if(window.innerWidth<=700){
  const p=$('#ratePanel'),b=$('#rateBtn');
  p.hidden=true;b.setAttribute('aria-expanded','false');b.textContent='拉霸比率 展开';
- const ip=$('#itemsPanel'),ib=$('#itemsBtn');
- ip.hidden=true;ib.setAttribute('aria-expanded','false');ib.textContent='道具栏 展开';
 }
 requestAnimationFrame(frame);
 </script>
